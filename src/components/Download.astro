@@ -126,7 +126,9 @@ const ownersUrl = new URL(localize('/for-gym-owners/', code), SITE.url).href;
 </section>
 
 <script>
-  // Sends the waitlist form through EmailJS's REST API, so a lead reaches the inbox without a mail app.
+  // Saves the waitlist form in the owner's own inbox (the record), then sends an email notice through EmailJS's REST
+  // API. The visitor sees success if either one worked.
+  import { sendToInbox } from '../inbox';
   const form = document.querySelector<HTMLFormElement>('#waitlist');
   form?.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -149,6 +151,18 @@ const ownersUrl = new URL(localize('/for-gym-owners/', code), SITE.url).href;
       `Gym: ${get('gym')}`,
       `Page: ${location.pathname} (${document.documentElement.lang})`,
     ].join('\n');
+    const saved = await sendToInbox({
+      form: 'waitlist',
+      name: get('name'),
+      phone: get('whatsapp'),
+      extra: { who: get('who'), gym: get('gym'), language: document.documentElement.lang },
+    });
+    const done = () => {
+      status.dataset.state = 'sent';
+      (window as unknown as { gaEvent?: (n: string, p?: object) => void }).gaEvent?.('generate_lead', { form_name: 'spotai-waitlist' });
+      status.textContent = d.sent!;
+      form.reset();
+    };
     try {
       const res = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
         method: 'POST',
@@ -168,12 +182,14 @@ const ownersUrl = new URL(localize('/for-gym-owners/', code), SITE.url).href;
         }),
       });
       if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-      status.dataset.state = 'sent';
-      (window as unknown as { gaEvent?: (n: string, p?: object) => void }).gaEvent?.('generate_lead', { form_name: 'spotai-waitlist' });
-      status.textContent = d.sent!;
-      form.reset();
+      done();
     } catch (err) {
-      console.error('Waitlist send failed:', err);
+      console.error('Waitlist email failed:', err);
+      if (saved) {
+        // Stored in the inbox, so the sign-up is not lost even though the email notice failed.
+        done();
+        return;
+      }
       status.dataset.state = 'error';
       status.textContent = d.error!;
     } finally {
