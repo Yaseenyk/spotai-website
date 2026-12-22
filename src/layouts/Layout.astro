@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
 import { SITE } from '../site';
-import { INDEXED_LANGS, LANGS, isThinHub, lang as langInfo, langOf, localize, stripLang, type LangCode } from '../i18n/config';
+import { INDEXED_LANGS, LANGS, isGoogleHeld, isThinHub, lang as langInfo, langOf, localize, stripLang, type LangCode } from '../i18n/config';
 import { strings } from '../i18n/strings';
 
 interface Props {
@@ -23,9 +23,11 @@ const { title = `${SITE.name} — ${t.site.tagline}`, description = t.site.descr
 // Thin translated hubs (THIN_HUBS) are noindex too and drop out of hreflang.
 const basePath = stripLang(Astro.url.pathname);
 const noindex = noindexProp || !INDEXED_LANGS.includes(code) || isThinHub(code, basePath);
+// Core-update recovery: hidden from Google only (see isGoogleHeld in src/i18n/indexed.mjs). Bing keeps the page.
+const googleHeld = !noindex && isGoogleHeld(code, basePath);
 // Every indexed language version of this page, plus x-default (English), for reciprocal hreflang.
 const alternates = LANGS.filter(
-  (l) => INDEXED_LANGS.includes(l.code) && !isThinHub(l.code, basePath) && (!langs || langs.includes(l.code)),
+  (l) => INDEXED_LANGS.includes(l.code) && !isThinHub(l.code, basePath) && !isGoogleHeld(l.code, basePath) && (!langs || langs.includes(l.code)),
 ).map((l) => ({
   hreflang: l.tag,
   href: new URL(localize(Astro.url.pathname, l.code), Astro.site).href,
@@ -86,8 +88,9 @@ const jsonLd = {
     <meta name="google-site-verification" content="OG5PRiRPw3I5jB5p-G7nDzf_mlxdiZzrpLaFYCZ0p1M" />
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1'} />
     {!noindexProp && <link rel="canonical" href={canonical} />}
-    {!noindex && alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
-    {!noindex && <link rel="alternate" hreflang="x-default" href={xDefault} />}
+    {googleHeld && <meta name="googlebot" content="noindex, follow" />}
+    {!noindex && !googleHeld && alternates.map((a) => <link rel="alternate" hreflang={a.hreflang} href={a.href} />)}
+    {!noindex && !googleHeld && <link rel="alternate" hreflang="x-default" href={xDefault} />}
     <link rel="icon" href={`${base}icon.svg`} type="image/svg+xml" />
     <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
     <link rel="manifest" href={`${base}site.webmanifest`} />

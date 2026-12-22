@@ -7,7 +7,7 @@
 // Run with: npm run check:schedule (CI runs it on every push).
 import { execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { INDEXED_LANGS } from '../src/i18n/indexed.mjs';
+import { INDEXED_LANGS, isGoogleHeld } from '../src/i18n/indexed.mjs';
 
 const dir = 'src/content/guides';
 const LANGS = ['hi', 'te', 'ta', 'kn', 'mr', 'bn'];
@@ -82,7 +82,12 @@ for (const g of all) {
   if (!existsSync(`dist${g.path}index.html`)) problems.push(`${g.name}: page was not built`);
   if (!index(g.code).includes(g.path)) problems.push(`${g.name}: missing from the ${g.code} guides index`);
   // Staged indexing: only INDEXED_LANGS belong in the sitemap; every other language must stay out of it and be noindex.
-  if (INDEXED_LANGS.includes(g.code)) {
+  const held = isGoogleHeld(g.code, g.code === 'en' ? g.path : g.path.slice(g.code.length + 1));
+  if (INDEXED_LANGS.includes(g.code) && held) {
+    // Core-update recovery: hidden from Google only, so out of the sitemap and carrying a googlebot noindex.
+    if (sitemap.includes(`${g.path}<`)) problems.push(`${g.name}: held from Google but in the sitemap`);
+    if (existsSync(`dist${g.path}index.html`) && !/name="googlebot" content="noindex/.test(readFileSync(`dist${g.path}index.html`, 'utf8'))) problems.push(`${g.name}: held from Google but missing the googlebot noindex`);
+  } else if (INDEXED_LANGS.includes(g.code)) {
     if (!sitemap.includes(g.path)) problems.push(`${g.name}: missing from the sitemap`);
   } else {
     if (sitemap.includes(g.path)) problems.push(`${g.name}: ${g.code} is not indexed yet but is in the sitemap`);

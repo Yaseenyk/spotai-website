@@ -1,5 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
-import { LANGS, type LangCode } from './config';
+import { GUIDES_PAUSED_AFTER, LANGS, type LangCode } from './config';
 
 // Markdown guides per language. English lives at src/content/guides/<slug>.md; a translation at
 // src/content/guides/<code>/<slug>.md, with the same slug and publish date. A guide is live in a language
@@ -11,7 +11,10 @@ export interface LiveGuide {
   entry: CollectionEntry<'guides'>;
 }
 
-const now = () => new Date(import.meta.env.GUIDES_NOW || Date.now());
+// While the queue is paused (GUIDES_PAUSED_AFTER in indexed.mjs) the live site shows nothing published after that day. A build with
+// GUIDES_NOW (the schedule check, which builds every queued guide) is not capped.
+const pausedAt = GUIDES_PAUSED_AFTER ? new Date(`${GUIDES_PAUSED_AFTER}T23:59:59Z`).getTime() : Infinity;
+const now = () => (import.meta.env.GUIDES_NOW ? new Date(import.meta.env.GUIDES_NOW) : new Date(Math.min(Date.now(), pausedAt)));
 
 function split(id: string): { code: LangCode; slug: string } | undefined {
   const parts = id.split('/');
