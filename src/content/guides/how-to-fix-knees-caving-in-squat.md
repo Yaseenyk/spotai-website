@@ -70,3 +70,5 @@ You cannot see your own knees well while squatting, so check from the outside:
 The SpotAI coach does this for you: it tracks your knees through the phone camera during a set of squats and marks the reps where they caved in, so you know exactly when your form slipped.
 
 If squatting causes pain rather than just effort, stop and get it checked by a physiotherapist or doctor before continuing.
+
+See also: [AI squat form checker app](https://spotai.streamerosai.com/features/ai-coach/)
